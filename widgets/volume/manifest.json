@@ -1,0 +1,6 @@
+{
+  "id": "volume",
+  "name": "Volume",
+  "description": "System volume slider and mute for the default audio output",
+  "defaultSize": { "w": 4, "h": 1 }
+}

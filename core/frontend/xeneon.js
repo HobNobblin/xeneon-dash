@@ -33,7 +33,8 @@ window.xeneon = (() => {
 
   // ── Swipe between screens ─────────────────────────────────
   // Horizontal drags are reported to the dashboard page, and the click that
-  // would follow is swallowed.
+  // would follow is swallowed. Controls that are dragged themselves, such as
+  // sliders, opt out with a data-no-swipe attribute.
   const SWIPE_MIN_PX = 80;
   const SWIPE_MAX_MS = 1000;
   let start = null;
@@ -45,7 +46,8 @@ window.xeneon = (() => {
 
   window.addEventListener("pointerdown", e => {
     swiped = false;
-    start = e.isPrimary ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+    const draggable = e.target.closest?.("[data-no-swipe]");
+    start = e.isPrimary && !draggable ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
   }, true);
 
   window.addEventListener("pointerup", e => {

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    #volume { flex: 1; min-height: 0; display: flex; align-items: center; gap: 16px; }
+
+    #mute {
+      flex-shrink: 0;
+      width: 64px;
+      height: clamp(44px, 40vh, 64px);
+      background: var(--bg-card);
+      border: 1px solid var(--bg-raised);
+      border-radius: 8px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    #mute:active { background: var(--bg-raised); border-color: var(--accent); }
+    #mute svg { width: 28px; height: 28px; fill: currentColor; vertical-align: middle; }
+    .muted #mute { color: var(--down); }
+
+    /* The touch area is taller than the bar drawn inside it */
+    #slider {
+      flex: 1;
+      min-width: 0;
+      height: clamp(44px, 40vh, 64px);
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    #bar  { flex: 1; height: 16px; border-radius: 8px; background: var(--bg-raised); overflow: hidden; }
+    #fill { height: 100%; width: 0; background: var(--accent); }
+    .muted #fill { background: var(--text-muted); opacity: 0.5; }
+
+    #percent { flex-shrink: 0; width: 4ch; text-align: right; font-size: 24px; font-weight: bold; color: #fff; }
+    .muted #percent { color: var(--text-muted); }
+
+    .offline { opacity: 0.3; pointer-events: none; }
+
+    @media (max-height: 130px) { .widget-header { display: none; } }
+    @media (max-width: 300px)  {
+      #volume { flex-direction: column; align-items: stretch; justify-content: center; }
+      #slider { flex: none; }
+      #mute, #percent { align-self: center; }
+      #percent { text-align: center; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-header"><span class="title">Volume</span></div>
+
+  <div id="volume" class="offline">
+    <button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path/></svg></button>
+    <div id="slider" data-no-swipe><div id="bar"><div id="fill"></div></div></div>
+    <span id="percent"></span>
+  </div>
+
+  <script src="/xeneon.js"></script>
+  <script>
+    const API = "/api/widgets/volume";
+    const ON  = "M3 9v6h4l5 5V4L7 9zM16.5 12A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z";
+    const OFF = "M3 9v6h4l5 5V4L7 9zM22 9.4L20.6 8 18 10.6 15.4 8 14 9.4l2.6 2.6-2.6 2.6 1.4 1.4 2.6-2.6 2.6 2.6 1.4-1.4-2.6-2.6z";
+    const $ = id => document.getElementById(id);
+
+    let volume   = 0;
+    let muted    = false;
+    let dragging = false;
+    let queued   = null;   // latest volume not yet sent
+    let sending  = false;
+    let muting   = false;
+    let changes  = 0;      // bumped on each local change, so older reads are dropped
+
+    async function refresh() {
+      if (dragging || sending || muting) return;
+      const seen = changes;
+      try {
+        const res = await fetch(`${API}/state`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const state = await res.json();
+        if (seen !== changes) return;
+        ({ volume, muted } = state);
+        $("volume").classList.remove("offline");
+        render();
+      } catch (e) {
+        $("volume").classList.add("offline");
+        console.error("volume refresh failed:", e);
+      }
+    }
+
+    function render() {
+      const pct = Math.round(volume * 100);
+      $("fill").style.width    = `${Math.min(100, pct)}%`;
+      $("percent").textContent = `${pct}%`;
+      $("volume").classList.toggle("muted", muted);
+      $("mute").querySelector("path").setAttribute("d", muted ? OFF : ON);
+    }
+
+    async function post(path, body) {
+      try {
+        await fetch(`${API}/${path}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      } catch (e) {
+        console.error("volume change failed:", e);
+      }
+    }
+
+    // One request at a time; while one is in flight only the newest value waits
+    async function send() {
+      if (sending) return;
+      sending = true;
+      while (queued !== null) {
+        const v = queued;
+        queued = null;
+        await post("volume", { volume: v });
+      }
+      sending = false;
+    }
+
+    function setFrom(e) {
+      const r = $("bar").getBoundingClientRect();
+      volume = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      queued = volume;
+      changes++;
+      render();
+      send();
+    }
+
+    const slider = $("slider");
+    slider.addEventListener("pointerdown", e => {
+      if (!e.isPrimary) return;
+      dragging = true;
+      try { slider.setPointerCapture(e.pointerId); } catch {}
+      setFrom(e);
+    });
+    slider.addEventListener("pointermove", e => { if (dragging && e.isPrimary) setFrom(e); });
+    for (const t of ["pointerup", "pointercancel", "lostpointercapture"])
+      slider.addEventListener(t, () => { dragging = false; });
+
+    $("mute").addEventListener("click", async () => {
+      muted = !muted;
+      changes++;
+      render();
+      muting = true;
+      await post("mute", { muted });
+      muting = false;
+    });
+
+    // Ticks only reach the visible screen, so polling stops while hidden
+    xeneon.on("ready", refresh);
+    xeneon.on("tick", refresh);
+  </script>
+</body>
+</html>

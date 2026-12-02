@@ -1,0 +1,6 @@
+{
+  "id": "media",
+  "name": "Media Control",
+  "description": "Shows and controls what is playing in Spotify, browsers and other MPRIS players",
+  "defaultSize": { "w": 4, "h": 2 }
+}

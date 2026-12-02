@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    #source { background: none; border: none; font-family: var(--font); color: var(--text-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; padding: 4px 0; }
+    #source.many { cursor: pointer; color: var(--text-dim); }
+
+    #empty {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+    }
+
+    #player { flex: 1; min-height: 0; display: flex; align-items: center; gap: 18px; }
+
+    #art {
+      height: 100%;
+      max-width: 40%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 6px;
+      background: var(--bg-raised);
+    }
+
+    #info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+
+    #title, #artist { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #title  { font-size: clamp(16px, 11vh, 34px); line-height: 1.2; color: #fff; font-weight: bold; }
+    #artist { font-size: clamp(12px, 7vh, 20px); line-height: 1.2; color: var(--text-dim); }
+
+    #progress { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-muted); }
+    #bar  { flex: 1; height: 4px; border-radius: 2px; background: var(--bg-raised); overflow: hidden; }
+    #fill { height: 100%; width: 0; background: var(--accent); }
+
+    #controls { display: flex; gap: 12px; }
+    #controls button {
+      width: 64px;
+      height: clamp(40px, 22vh, 64px);
+      background: var(--bg-card);
+      border: 1px solid var(--bg-raised);
+      border-radius: 8px;
+      color: var(--text);
+      cursor: pointer;
+    }
+    #controls button:active   { background: var(--bg-raised); border-color: var(--accent); }
+    #controls button:disabled { opacity: 0.3; }
+    #controls svg { width: 24px; height: 24px; fill: currentColor; vertical-align: middle; }
+
+    [hidden] { display: none !important; }
+
+    @media (max-height: 130px) {
+      .widget-header, #progress { display: none; }
+    }
+    @media (max-aspect-ratio: 1/1) {
+      #player { flex-direction: column; justify-content: center; }
+      #art { height: auto; width: 70%; max-width: 45vh; }
+      #info { flex: none; width: 100%; align-items: center; text-align: center; }
+      #title, #artist { max-width: 100%; }
+      #progress { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-header">
+    <span class="title">Media</span>
+    <button id="source"></button>
+  </div>
+
+  <div id="empty">nothing playing</div>
+
+  <div id="player" hidden>
+    <img id="art" alt="" hidden>
+    <div id="info">
+      <div id="title"></div>
+      <div id="artist"></div>
+      <div id="progress">
+        <span id="pos"></span><div id="bar"><div id="fill"></div></div><span id="len"></span>
+      </div>
+      <div id="controls">
+        <button id="previous" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button>
+        <button id="playpause" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path/></svg></button>
+        <button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/xeneon.js"></script>
+  <script>
+    const API   = "/api/widgets/media";
+    const PLAY  = "M7 4v16l13-8z";
+    const PAUSE = "M6 4h4v16H6zM14 4h4v16h-4z";
+    const $ = id => document.getElementById(id);
+
+    let players = [];
+    let pinned  = null;  // player picked by tapping the source name
+    let shown   = null;
+    let artKey  = null;
+    let busy    = false;
+
+    async function refresh() {
+      if (busy) return;
+      busy = true;
+      try {
+        const res = await fetch(`${API}/players`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        players = await res.json();
+        render();
+      } catch (e) {
+        console.error("media refresh failed:", e);
+      } finally {
+        busy = false;
+      }
+    }
+
+    function render() {
+      shown = players.find(p => p.player === pinned) ?? players[0] ?? null;
+      $("empty").hidden  = !!shown;
+      $("player").hidden = !shown;
+      $("source").textContent = shown ? shown.name + (players.length > 1 ? " ⇄" : "") : "";
+      $("source").classList.toggle("many", players.length > 1);
+      if (!shown) return;
+
+      $("title").textContent  = shown.title || "Unknown title";
+      $("artist").textContent = [shown.artist, shown.album].filter(Boolean).join(" — ");
+
+      $("progress").hidden = !shown.length;
+      if (shown.length) {
+        const pos = Math.min(shown.position, shown.length);
+        $("pos").textContent  = time(pos);
+        $("len").textContent  = time(shown.length);
+        $("fill").style.width = `${100 * pos / shown.length}%`;
+      }
+
+      $("playpause").querySelector("path").setAttribute("d", shown.status === "Playing" ? PAUSE : PLAY);
+      $("playpause").disabled = !shown.can_play;
+      $("next").disabled      = !shown.can_next;
+      $("previous").disabled  = !shown.can_previous;
+
+      // Only touch the image when the track's art changes
+      const key = `${shown.player} ${shown.art}`;
+      if (key !== artKey) {
+        artKey = key;
+        const img = $("art");
+        img.hidden = true;
+        if (/^https?:/.test(shown.art)) img.src = shown.art;
+        else if (shown.art.startsWith("file:"))
+          img.src = `${API}/art?player=${encodeURIComponent(shown.player)}&v=${encodeURIComponent(shown.art)}`;
+        else img.removeAttribute("src");
+      }
+    }
+
+    function time(s) {
+      s = Math.floor(s);
+      const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+      const ss = String(s % 60).padStart(2, "0");
+      return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+    }
+
+    async function control(action) {
+      if (!shown) return;
+      try {
+        await fetch(`${API}/control`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ player: shown.player, action }),
+        });
+      } catch (e) {
+        console.error("media control failed:", e);
+      }
+      setTimeout(refresh, 200);
+    }
+
+    $("art").addEventListener("load",  () => { $("art").hidden = false; });
+    $("art").addEventListener("error", () => { $("art").hidden = true; });
+    for (const action of ["previous", "playpause", "next"])
+      $(action).addEventListener("click", () => control(action));
+
+    $("source").addEventListener("click", () => {
+      if (players.length < 2) return;
+      const i = players.findIndex(p => p.player === shown?.player);
+      pinned = players[(i + 1) % players.length].player;
+      render();
+    });
+
+    // Ticks only reach the visible screen, so polling stops while hidden
+    xeneon.on("ready", refresh);
+    xeneon.on("tick", refresh);
+  </script>
+</body>
+</html>
