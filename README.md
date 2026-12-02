@@ -26,8 +26,8 @@ The cpu widget displays per-core usage as animated vertical bars with a colour g
 Layout is configured in config.yaml as a named grid with configurable column/row counts. `screens` lists one or more named screens, each with
 its own widgets; swipe left and right to switch between them. Each widget entry specifies its grid position and span.
 
-Launch is a single ./launch.sh that bootstraps the venv on first run, kills any leftover server, starts the backend, maps touch input to
-DP-1, and opens the kiosk window on the Xeneon.
+Launch is a single ./launch.sh that bootstraps the venv on first run, kills any leftover server, starts the backend, and opens the
+kiosk window on the Xeneon. Mapping touch input to the display is done outside this repo, in the X11 configuration.
 
 # Dashboard Configuration
 
