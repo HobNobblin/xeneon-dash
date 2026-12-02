@@ -20,10 +20,6 @@ until curl -sf http://localhost:8000/api/config > /dev/null 2>&1; do
   sleep 0.2
 done
 
-# Map touch input to the Xeneon display
-# Adjust the xinput device ID if it changes (check with: xinput list)
-xinput map-to-output 22 DP-1
-
 # Launch Chromium in kiosk mode on the Xeneon
 # Adjust --window-position to match your display layout (x offset = width of primary display)
 python3 core/kiosk.py

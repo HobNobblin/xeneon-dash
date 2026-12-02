@@ -23,12 +23,12 @@ means dropping a folder and adding an entry to config.yaml — no changes to the
 
 The cpu widget displays per-core usage as animated vertical bars with a colour gradient from blue (idle) to red (loaded).
 
-Layout is configured in config.yaml as a named grid with configurable column/row counts. Each widget entry specifies its grid position and
-span.
+Layout is configured in config.yaml as a named grid with configurable column/row counts. `screens` lists one or more named screens, each with
+its own widgets; swipe left and right to switch between them. Each widget entry specifies its grid position and span.
 
 Launch is a single ./launch.sh that bootstraps the venv on first run, kills any leftover server, starts the backend, maps touch input to
 DP-1, and opens the kiosk window on the Xeneon.
 
 # Dashboard Configuration
 
-The application will serve a configuration page at http://localhost:8000/config to allow for widget placement and sizing. Upon saving the config on the web page changes will be saved to the config.yaml file.
+The application will serve a configuration page at http://localhost:8000/config to allow for adding, naming and removing screens, and for widget placement and sizing. Upon saving the config on the web page changes will be saved to the config.yaml file.

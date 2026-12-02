@@ -204,6 +204,27 @@
       flex-shrink: 0;
     }
 
+    /* ── Screen tabs ───────────────────────────────────────── */
+    .screen-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    #tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .tab-btn {
+      background: var(--bg-raised);
+      color: var(--text-dim);
+      padding: 6px 16px;
+    }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+
+    #remove-screen          { background: var(--bg-raised); color: var(--text-dim); }
+    #remove-screen.confirm  { background: var(--down); color: #fff; }
+    #remove-screen:disabled { opacity: 0.4; cursor: default; }
+
     /* ── Palette ───────────────────────────────────────────── */
     #palette-wrap {
       flex-shrink: 0;
@@ -304,6 +325,18 @@
     </div>
   </div>
 
+  <div class="screen-bar">
+    <span class="loc-label">Screens</span>
+    <div id="tabs"></div>
+    <button class="tab-btn" onclick="addScreen()">+ Add</button>
+    <div class="loc-sep"></div>
+    <div class="loc-field">
+      <span>Name</span>
+      <input class="loc-input wide" id="screen-name" type="text" />
+    </div>
+    <button id="remove-screen" onclick="removeScreen()">Remove screen</button>
+  </div>
+
   <div id="editor-wrap">
     <div id="grid-bg"></div>
     <div id="ghost"></div>
@@ -331,6 +364,7 @@
 
     // ── State ─────────────────────────────────────────────────
     let cfg        = null;
+    let screen     = null; // the entry of cfg.screens being edited
     let manifests  = {};   // id → manifest
     let drag       = null; // { widget|null, el, offsetX, offsetY, fromPalette? }
     let rsz        = null;
@@ -346,11 +380,67 @@
         }),
       ]);
       cfg.location ??= {};
+      // A config without `screens` is a single screen
+      if (!cfg.screens?.length) cfg.screens = [{ name: "Main", widgets: cfg.widgets }];
+      delete cfg.widgets;
+      cfg.screens.forEach((s, i) => {
+        s.name    ??= `Screen ${i + 1}`;
+        s.widgets ??= [];
+      });
       populateLocation();
       buildGrid();
+      selectScreen(cfg.screens[0]);
+    }
+
+    // ── Screens ───────────────────────────────────────────────
+    function selectScreen(s) {
+      screen = s;
+      document.getElementById("screen-name").value = s.name;
+      buildTabs();
       buildBlocks();
       buildPalette();
     }
+
+    function buildTabs() {
+      document.getElementById("tabs").replaceChildren(...cfg.screens.map(s => {
+        const btn = document.createElement("button");
+        btn.className   = "tab-btn" + (s === screen ? " active" : "");
+        btn.textContent = s.name || "(unnamed)";
+        btn.addEventListener("click", () => selectScreen(s));
+        return btn;
+      }));
+      const remove = document.getElementById("remove-screen");
+      remove.disabled    = cfg.screens.length < 2;
+      remove.textContent = "Remove screen";
+      remove.className   = "";
+    }
+
+    function addScreen() {
+      const s = { name: `Screen ${cfg.screens.length + 1}`, widgets: [] };
+      cfg.screens.push(s);
+      setStatus("unsaved changes", "unsaved");
+      selectScreen(s);
+    }
+
+    // A screen with widgets on it needs a second click to remove
+    function removeScreen() {
+      const btn = document.getElementById("remove-screen");
+      if (screen.widgets.length && !btn.classList.contains("confirm")) {
+        btn.textContent = "Click again to remove";
+        btn.classList.add("confirm");
+        return;
+      }
+      const i = cfg.screens.indexOf(screen);
+      cfg.screens.splice(i, 1);
+      setStatus("unsaved changes", "unsaved");
+      selectScreen(cfg.screens[Math.min(i, cfg.screens.length - 1)]);
+    }
+
+    document.getElementById("screen-name").addEventListener("input", e => {
+      screen.name = e.target.value;
+      setStatus("unsaved changes", "unsaved");
+      buildTabs();
+    });
 
     function populateLocation() {
       const loc = cfg.location ?? {};
@@ -409,7 +499,7 @@
       const wrap = document.getElementById("editor-wrap");
       const { cw, ch } = cellSize();
 
-      for (const w of cfg.widgets) {
+      for (const w of screen.widgets) {
         const color = widgetColor(w.id);
         const el    = document.createElement("div");
         el.className  = "wblock";
@@ -427,7 +517,7 @@
 
         el.querySelector(".remove-btn").addEventListener("click", e => {
           e.stopPropagation();
-          cfg.widgets = cfg.widgets.filter(x => x.id !== w.id);
+          screen.widgets = screen.widgets.filter(x => x.id !== w.id);
           setStatus("unsaved changes", "unsaved");
           buildBlocks();
           buildPalette();
@@ -456,7 +546,7 @@
 
     function buildPalette() {
       const palette  = document.getElementById("palette");
-      const placedIds = new Set(cfg.widgets.map(w => w.id));
+      const placedIds = new Set(screen.widgets.map(w => w.id));
       const unplaced  = Object.values(manifests).filter(m => !placedIds.has(m.id));
 
       palette.innerHTML = unplaced.length === 0
@@ -514,7 +604,7 @@
     function occupancy(excludeId) {
       const { columns: cols, rows } = cfg.display;
       const map = Array.from({ length: rows }, () => new Array(cols).fill(null));
-      for (const w of cfg.widgets) {
+      for (const w of screen.widgets) {
         if (w.id === excludeId) continue;
         for (let r = w.position.y; r < w.position.y + w.position.h; r++)
           for (let c = w.position.x; c < w.position.x + w.position.w; c++)
@@ -622,10 +712,14 @@
         if (isOverEditor(e) && ghost.className === "valid") {
           const col = parseInt(ghost.dataset.col);
           const row = parseInt(ghost.dataset.row);
-          cfg.widgets.push({
+          const added = {
             id:       drag.manifest.id,
             position: { x: col, y: row, w: drag.defaultW, h: drag.defaultH },
-          });
+          };
+          // Start from the settings the widget has on another screen, if any
+          const other = cfg.screens.flatMap(s => s.widgets).find(w => w.id === added.id && w.config);
+          if (other) added.config = structuredClone(other.config);
+          screen.widgets.push(added);
           setStatus("unsaved changes", "unsaved");
           buildBlocks();
           buildPalette();
@@ -697,7 +791,7 @@
       el.className   = cls;
     }
 
-    window.addEventListener("resize", () => { buildGrid(); buildBlocks(); });
+    window.addEventListener("resize", () => { if (screen) { buildGrid(); buildBlocks(); } });
     init();
   </script>
 </body>

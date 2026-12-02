@@ -14,25 +14,53 @@
       background: #07070f;
     }
 
-    #grid {
-      width: 100%;
+    #strip {
+      display: flex;
+      height: 100%;
+      transition: transform 0.25s ease-out;
+    }
+
+    .screen {
+      flex: 0 0 100vw;
       height: 100%;
       display: grid;
       gap: 4px;
       padding: 4px;
     }
 
-    #grid iframe {
+    .screen iframe {
       width: 100%;
       height: 100%;
       border: none;
       border-radius: 6px;
       background: transparent;
     }
+
+    #dots {
+      position: fixed;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+    }
+    #dots[hidden] { display: none; }
+
+    #dots span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #6868a0;
+      opacity: 0.5;
+    }
+    #dots span.active { background: #c8c8ff; opacity: 1; }
   </style>
 </head>
 <body>
-  <div id="grid"></div>
+  <div id="strip"></div>
+  <div id="dots" hidden></div>
+  <script src="/xeneon.js"></script>
   <script src="/grid.js"></script>
 </body>
 </html>
