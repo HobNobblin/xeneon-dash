@@ -119,6 +119,54 @@
     }
     .resize-handle:hover { opacity: 1; }
 
+    .wblock .wtitle {
+      font-size: 10px;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .settings-btn {
+      position: absolute;
+      left: 6px;
+      bottom: 4px;
+      background: none;
+      color: var(--text-muted);
+      font-size: 15px;
+      padding: 0 4px;
+      letter-spacing: 0;
+    }
+    .settings-btn:hover { color: var(--text); }
+
+    /* ── Widget settings ───────────────────────────────────── */
+    #settings-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.6);
+    }
+    #settings-wrap[hidden] { display: none; }
+
+    #settings {
+      width: 480px;
+      max-width: 90vw;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding: 20px 24px;
+      background: var(--bg-card);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+    }
+    #settings-fields { display: flex; flex-direction: column; gap: 10px; }
+    #settings-fields label { display: flex; align-items: center; gap: 12px; }
+    #settings-fields label span { width: 100px; flex-shrink: 0; font-size: 11px; color: var(--text-dim); }
+    #settings-fields label input { flex: 1; min-width: 0; padding: 7px 9px; }
+
     /* ── Ghost ─────────────────────────────────────────────── */
     #ghost {
       position: absolute;
@@ -349,6 +397,14 @@
 
   <div id="drag-proxy"></div>
 
+  <div id="settings-wrap" hidden>
+    <form id="settings">
+      <span class="title" id="settings-title"></span>
+      <div id="settings-fields"></div>
+      <button type="submit">Done</button>
+    </form>
+  </div>
+
   <script>
     // ── Palette ───────────────────────────────────────────────
     const PALETTE_COLORS = [
@@ -510,14 +566,25 @@
         el.innerHTML = `
           <button class="remove-btn" title="Remove">×</button>
           <span class="wid">${w.id}</span>
+          <span class="wtitle"></span>
           <span class="wdims">${w.position.w} × ${w.position.h}</span>
           <div class="resize-handle"></div>`;
 
+        el.querySelector(".wtitle").textContent = w.config?.title ?? "";
         placeBlock(el, w.position, cw, ch);
+
+        if (manifests[w.id]?.settings) {
+          const btn = document.createElement("button");
+          btn.className   = "settings-btn";
+          btn.title       = "Settings";
+          btn.textContent = "⚙";
+          btn.addEventListener("click", () => openSettings(w));
+          el.appendChild(btn);
+        }
 
         el.querySelector(".remove-btn").addEventListener("click", e => {
           e.stopPropagation();
-          screen.widgets = screen.widgets.filter(x => x.id !== w.id);
+          screen.widgets = screen.widgets.filter(x => x !== w);
           setStatus("unsaved changes", "unsaved");
           buildBlocks();
           buildPalette();
@@ -526,6 +593,7 @@
         el.addEventListener("mousedown", e => {
           if (e.target.classList.contains("resize-handle")) return;
           if (e.target.classList.contains("remove-btn"))   return;
+          if (e.target.classList.contains("settings-btn")) return;
           e.preventDefault();
           const r = el.getBoundingClientRect();
           drag = { widget: w, el, offsetX: e.clientX - r.left, offsetY: e.clientY - r.top };
@@ -547,7 +615,7 @@
     function buildPalette() {
       const palette  = document.getElementById("palette");
       const placedIds = new Set(screen.widgets.map(w => w.id));
-      const unplaced  = Object.values(manifests).filter(m => !placedIds.has(m.id));
+      const unplaced  = Object.values(manifests).filter(m => m.multiple || !placedIds.has(m.id));
 
       palette.innerHTML = unplaced.length === 0
         ? '<span class="palette-empty">all widgets placed</span>'
@@ -600,12 +668,47 @@
       el.style.height = `${pos.h * ch}px`;
     }
 
+    // ── Widget settings ───────────────────────────────────────
+    // Fields come from `settings` in the widget's manifest
+    function openSettings(w) {
+      const m = manifests[w.id];
+      document.getElementById("settings-title").textContent = `${m.name ?? m.id} settings`;
+      document.getElementById("settings-fields").replaceChildren(...m.settings.map(f => {
+        const row   = document.createElement("label");
+        const name  = document.createElement("span");
+        const input = document.createElement("input");
+        name.textContent  = f.label ?? f.key;
+        input.className   = "loc-input";
+        input.type        = "text";
+        input.placeholder = f.placeholder ?? "";
+        input.value       = w.config?.[f.key] ?? "";
+        input.addEventListener("input", () => {
+          w.config = { ...w.config, [f.key]: input.value };
+          setStatus("unsaved changes", "unsaved");
+        });
+        row.append(name, input);
+        return row;
+      }));
+      document.getElementById("settings-wrap").hidden = false;
+      document.querySelector("#settings-fields input")?.focus();
+    }
+
+    function closeSettings() {
+      document.getElementById("settings-wrap").hidden = true;
+      buildBlocks();
+    }
+
+    document.getElementById("settings").addEventListener("submit", e => {
+      e.preventDefault();
+      closeSettings();
+    });
+
     // ── Collision ─────────────────────────────────────────────
-    function occupancy(excludeId) {
+    function occupancy(exclude) {
       const { columns: cols, rows } = cfg.display;
       const map = Array.from({ length: rows }, () => new Array(cols).fill(null));
       for (const w of screen.widgets) {
-        if (w.id === excludeId) continue;
+        if (w === exclude) continue;
         for (let r = w.position.y; r < w.position.y + w.position.h; r++)
           for (let c = w.position.x; c < w.position.x + w.position.w; c++)
             if (r < rows && c < cols) map[r][c] = w.id;
@@ -613,10 +716,10 @@
       return map;
     }
 
-    function canPlace(id, x, y, w, h) {
+    function canPlace(widget, x, y, w, h) {
       const { columns: cols, rows } = cfg.display;
       if (x < 0 || y < 0 || x + w > cols || y + h > rows) return false;
-      const map = occupancy(id);
+      const map = occupancy(widget);
       for (let r = y; r < y + h; r++)
         for (let c = x; c < x + w; c++)
           if (map[r][c] !== null) return false;
@@ -648,7 +751,7 @@
           const { ex, ey } = editorCoords(e);
           const col   = Math.max(0, Math.round((ex - drag.offsetX) / cw));
           const row   = Math.max(0, Math.round((ey - drag.offsetY) / ch));
-          const valid = canPlace("__new__", col, row, drag.defaultW, drag.defaultH);
+          const valid = canPlace(null, col, row, drag.defaultW, drag.defaultH);
           ghost.style.display = "block";
           ghost.style.left    = `${col * cw}px`;
           ghost.style.top     = `${row * ch}px`;
@@ -672,7 +775,7 @@
         const col   = Math.round(rawX / cw);
         const row   = Math.round(rawY / ch);
         const { w, h } = drag.widget.position;
-        const valid = canPlace(drag.widget.id, col, row, w, h);
+        const valid = canPlace(drag.widget, col, row, w, h);
         ghost.style.display = "block";
         ghost.style.left    = `${col * cw}px`;
         ghost.style.top     = `${row * ch}px`;
@@ -695,7 +798,7 @@
         ghost.style.top     = `${y * ch}px`;
         ghost.style.width   = `${w * cw}px`;
         ghost.style.height  = `${h * ch}px`;
-        ghost.className     = canPlace(rsz.widget.id, x, y, w, h) ? "valid" : "invalid";
+        ghost.className     = canPlace(rsz.widget, x, y, w, h) ? "valid" : "invalid";
         ghost.dataset.w = w;
         ghost.dataset.h = h;
       }
@@ -717,12 +820,14 @@
             position: { x: col, y: row, w: drag.defaultW, h: drag.defaultH },
           };
           // Start from the settings the widget has on another screen, if any
-          const other = cfg.screens.flatMap(s => s.widgets).find(w => w.id === added.id && w.config);
+          const other = !drag.manifest.multiple &&
+            cfg.screens.flatMap(s => s.widgets).find(w => w.id === added.id && w.config);
           if (other) added.config = structuredClone(other.config);
           screen.widgets.push(added);
           setStatus("unsaved changes", "unsaved");
           buildBlocks();
           buildPalette();
+          if (drag.manifest.multiple && drag.manifest.settings) openSettings(added);
         }
         drag = null;
         return;
@@ -735,7 +840,7 @@
         const col  = Math.round(rawX / cw_now());
         const row  = Math.round(rawY / ch_now());
         const { w, h } = drag.widget.position;
-        if (canPlace(drag.widget.id, col, row, w, h)) {
+        if (canPlace(drag.widget, col, row, w, h)) {
           drag.widget.position.x = col;
           drag.widget.position.y = row;
           setStatus("unsaved changes", "unsaved");
@@ -753,7 +858,7 @@
         const { cw, ch } = cellSize();
         const w = Math.max(1, Math.min(cols - x, rsz.startW + Math.round(dx / cw)));
         const h = Math.max(1, Math.min(rows - y, rsz.startH + Math.round(dy / ch)));
-        if (canPlace(rsz.widget.id, x, y, w, h)) {
+        if (canPlace(rsz.widget, x, y, w, h)) {
           rsz.widget.position.w = w;
           rsz.widget.position.h = h;
           setStatus("unsaved changes", "unsaved");

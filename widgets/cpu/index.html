@@ -58,7 +58,7 @@
     }
 
     .core-pct {
-      font-size: 10px;
+      font-size: 14px;
       font-weight: bold;
       min-width: 30px;
       text-align: center;
@@ -95,6 +95,8 @@
 
       if (!initialized) {
         initialized = true;
+        // One row with a column per core, so none wraps out of view.
+        container.style.gridTemplateColumns = `repeat(${cpu.per_core.length}, minmax(0, 1fr))`;
         container.innerHTML = cpu.per_core.map((_, i) => `
           <div class="core">
             <div class="bar-track">

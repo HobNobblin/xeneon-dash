@@ -1,0 +1,6 @@
+{
+  "id": "discord",
+  "name": "Discord",
+  "description": "Recent Discord messages and mentions, from the desktop notifications Discord shows",
+  "defaultSize": { "w": 4, "h": 3 }
+}

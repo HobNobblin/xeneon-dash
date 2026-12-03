@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <link rel="stylesheet" href="/theme.css">
   <style>
-    body { gap: 10px; }
+    body { gap: 8px; }
 
     /* ── Header ──────────────────────────────────────────────── */
-    .location { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; }
-    .updated  { font-size: 10px; color: var(--text-muted); }
+    .location { font-size: 15px; color: var(--text-dim); letter-spacing: 1px; }
+    .updated  { font-size: 14px; color: var(--text-muted); }
 
     /* ── Current conditions ──────────────────────────────────── */
     #current {
@@ -21,7 +21,7 @@
     }
 
     .cur-icon {
-      font-size: clamp(48px, 8vw, 80px);
+      font-size: min(clamp(48px, 8vw, 80px), 24vh);
       line-height: 1;
       flex-shrink: 0;
     }
@@ -29,14 +29,14 @@
     .cur-main { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 
     .cur-temp {
-      font-size: clamp(36px, 7vw, 68px);
+      font-size: min(clamp(36px, 7vw, 68px), 22vh);
       font-weight: bold;
       color: #fff;
       line-height: 1;
     }
 
     .cur-desc {
-      font-size: clamp(12px, 1.6vw, 16px);
+      font-size: clamp(16px, 2vw, 20px);
       color: var(--text-dim);
       letter-spacing: 1px;
     }
@@ -50,7 +50,7 @@
     }
 
     .detail-row {
-      font-size: clamp(10px, 1.2vw, 13px);
+      font-size: clamp(14px, 1.7vw, 17px);
       color: var(--text-muted);
       display: flex;
       gap: 6px;
@@ -68,7 +68,7 @@
 
     /* ── Forecast ────────────────────────────────────────────── */
     #forecast {
-      flex: 1;
+      flex: 0 0 auto;
       display: flex;
       gap: 4px;
       min-height: 0;
@@ -80,10 +80,10 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 2px;
       background: var(--bg-card);
       border-radius: 6px;
-      padding: 6px 4px;
+      padding: 2px 4px;
       cursor: pointer;
       transition: background 0.15s, border-color 0.15s;
     }
@@ -91,10 +91,12 @@
     .day-card:hover { background: var(--bg-raised); }
     .day-card.today { border: 1px solid var(--accent); }
 
-    .fc-day  { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+    .fc-day  { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); }
+    .fc-row   { display: flex; align-items: center; gap: 8px; }
+    .fc-temps { display: flex; flex-direction: column; line-height: 1.15; }
     .fc-icon { font-size: clamp(16px, 2.5vw, 26px); line-height: 1; }
-    .fc-high { font-size: clamp(11px, 1.4vw, 14px); font-weight: bold; color: #fff; }
-    .fc-low  { font-size: clamp(10px, 1.2vw, 12px); color: var(--text-muted); }
+    .fc-high { font-size: clamp(15px, 1.8vw, 18px); font-weight: bold; color: #fff; }
+    .fc-low  { font-size: clamp(14px, 1.6vw, 16px); color: var(--text-muted); }
 
     /* ── Loading / error ─────────────────────────────────────── */
     #message {
@@ -102,7 +104,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 12px;
+      font-size: 16px;
       color: var(--text-muted);
       letter-spacing: 2px;
     }
@@ -133,7 +135,7 @@
       border: 1px solid var(--bg-raised);
       color: var(--accent);
       font-family: var(--font);
-      font-size: 11px;
+      font-size: 15px;
       letter-spacing: 1px;
       padding: 4px 10px;
       border-radius: 4px;
@@ -144,7 +146,7 @@
 
     .detail-title {
       flex: 1;
-      font-size: clamp(13px, 1.6vw, 16px);
+      font-size: clamp(17px, 2vw, 20px);
       text-transform: uppercase;
       letter-spacing: 2px;
       color: var(--text);
@@ -187,14 +189,14 @@
     .detail-hi-lo .lo { color: var(--text-dim); font-weight: normal; }
 
     .detail-desc-text {
-      font-size: clamp(11px, 1.4vw, 14px);
+      font-size: clamp(15px, 1.8vw, 18px);
       color: var(--text-dim);
       letter-spacing: 1px;
     }
 
     .detail-stats {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: auto auto auto;
       gap: 6px 16px;
     }
 
@@ -205,14 +207,14 @@
     }
 
     .stat-label {
-      font-size: 9px;
+      font-size: 13px;
       text-transform: uppercase;
       letter-spacing: 1px;
       color: var(--text-muted);
     }
 
     .stat-val {
-      font-size: clamp(11px, 1.3vw, 13px);
+      font-size: clamp(15px, 1.7vw, 17px);
       color: var(--text);
     }
 
@@ -226,7 +228,7 @@
     }
 
     .chart-label {
-      font-size: 9px;
+      font-size: 13px;
       text-transform: uppercase;
       letter-spacing: 1px;
       color: var(--text-muted);
@@ -389,7 +391,7 @@
 
       // Hour labels & temp labels every 3 hours
       ctx.fillStyle  = "rgba(104,104,160,0.9)";
-      ctx.font       = `${Math.max(9, Math.min(10, W / 30))}px 'Courier New', monospace`;
+      ctx.font       = `${Math.max(13, Math.min(14, W / 22))}px 'Courier New', monospace`;
       ctx.textAlign  = "center";
 
       for (let i = 0; i < hours.length; i += 3) {
@@ -457,9 +459,13 @@
         card.className = "day-card" + (day.date === today ? " today" : "");
         card.innerHTML = `
           <div class="fc-day">${i === 0 ? "Today" : dayName(day.date)}</div>
-          <div class="fc-icon">${day.icon}</div>
-          <div class="fc-high">${day.high}${units.temp}</div>
-          <div class="fc-low">${day.low}${units.temp}</div>`;
+          <div class="fc-row">
+            <div class="fc-icon">${day.icon}</div>
+            <div class="fc-temps">
+              <div class="fc-high">${day.high}${units.temp}</div>
+              <div class="fc-low">${day.low}${units.temp}</div>
+            </div>
+          </div>`;
         card.addEventListener("click", () => openDetail(day));
         fc.appendChild(card);
       });

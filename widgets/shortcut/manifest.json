@@ -1,0 +1,12 @@
+{
+  "id": "shortcut",
+  "name": "Shortcut",
+  "description": "A single launch button with its own icon, title and target",
+  "defaultSize": { "w": 1, "h": 1 },
+  "multiple": true,
+  "settings": [
+    { "key": "title", "label": "Title", "placeholder": "e.g. Files" },
+    { "key": "icon", "label": "Icon", "placeholder": "emoji, image path or image URL" },
+    { "key": "path", "label": "Launch path", "placeholder": "program, file, folder, URL or command" }
+  ]
+}

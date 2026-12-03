@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    body { padding: 0; }
+
+    #btn {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--bg-raised);
+      border-radius: 6px;
+      font-family: var(--font);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    #btn:active { background: var(--bg-raised); border-color: var(--accent); }
+    #btn.failed { border-color: var(--down); }
+
+    #icon { font-size: min(48vh, 40vw); line-height: 1; white-space: nowrap; }
+    #icon img { display: block; height: min(52vh, 60vw); max-width: 80vw; object-fit: contain; }
+
+    #title {
+      max-width: 100%;
+      font-size: clamp(9px, 14vh, 18px);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #btn.failed #title { color: var(--down); }
+    #title:empty { display: none; }
+  </style>
+</head>
+<body>
+  <button id="btn"><span id="icon"></span><span id="title"></span></button>
+
+  <script src="/xeneon.js"></script>
+  <script>
+    const API = "/api/widgets/shortcut";
+    const $ = id => document.getElementById(id);
+    let title = "";
+    let path  = "";
+
+    xeneon.on("ready", cfg => {
+      title = cfg.title ?? "";
+      path  = cfg.path  ?? "";
+      $("title").textContent = title || (path ? "" : "not set up");
+      showIcon((cfg.icon ?? "").trim());
+    });
+
+    function showIcon(icon) {
+      const isUrl  = /^https?:\/\//.test(icon);
+      const isPath = /^[~/]/.test(icon);
+      if (!isUrl && !isPath) {
+        $("icon").textContent = icon || "▶";
+        return;
+      }
+      const img = document.createElement("img");
+      img.alt = "";
+      img.draggable = false;
+      img.addEventListener("error", () => { $("icon").textContent = "▶"; });
+      img.src = isUrl ? icon : `${API}/icon?path=${encodeURIComponent(icon)}`;
+      $("icon").replaceChildren(img);
+    }
+
+    let timer;
+    function fail(message) {
+      $("btn").classList.add("failed");
+      $("title").textContent = message;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        $("btn").classList.remove("failed");
+        $("title").textContent = title || (path ? "" : "not set up");
+      }, 3000);
+    }
+
+    $("btn").addEventListener("click", async () => {
+      try {
+        const res = await fetch(`${API}/launch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path }),
+        });
+        if (!res.ok) fail(path ? "launch failed" : "not set up");
+      } catch (e) {
+        console.error("launch failed:", e);
+        fail("launch failed");
+      }
+    });
+  </script>
+</body>
+</html>
