@@ -83,20 +83,20 @@ screens:
     position:
       x: 0
       y: 0
-      w: 6
+      w: 4
       h: 3
   - id: volume
     position:
       x: 0
       y: 3
-      w: 6
+      w: 4
       h: 1
   - id: shortcut
     position:
       x: 0
       y: 4
       w: 1
-      h: 2
+      h: 1
     config:
       title: Firefox
       icon: /snap/firefox/current/default256.png
@@ -106,7 +106,7 @@ screens:
       x: 1
       y: 4
       w: 1
-      h: 2
+      h: 1
     config:
       title: Brave
       path: brave
@@ -116,7 +116,7 @@ screens:
       x: 2
       y: 4
       w: 1
-      h: 2
+      h: 1
     config:
       title: Discord
       path: discord
@@ -126,34 +126,40 @@ screens:
       x: 3
       y: 4
       w: 1
-      h: 2
+      h: 1
     config:
       title: Steam
       path: steam
       icon: /snap/steam/current/usr/share/icons/hicolor/256x256/apps/steam.png
   - id: shortcut
     position:
-      x: 4
-      y: 4
+      x: 0
+      y: 5
       w: 1
-      h: 2
+      h: 1
     config:
       title: Spotify
       icon: /snap/spotify/current/usr/share/spotify/icons/spotify-linux-128.png
       path: spotify
   - id: shortcut
     position:
-      x: 5
-      y: 4
+      x: 1
+      y: 5
       w: 1
-      h: 2
+      h: 1
     config:
       title: Calculator
       path: gnome-calculator
       icon: /usr/share/icons/Yaru/256x256/apps/org.gnome.Calculator.png
   - id: discord
     position:
-      x: 6
+      x: 4
       y: 0
-      w: 6
+      w: 4
+      h: 6
+  - id: processes
+    position:
+      x: 8
+      y: 0
+      w: 4
       h: 6

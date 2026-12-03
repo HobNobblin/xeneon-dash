@@ -1,0 +1,6 @@
+{
+  "id": "processes",
+  "name": "Processes",
+  "description": "Running apps grouped by name, sorted by CPU or memory; tap one for its processes",
+  "defaultSize": { "w": 6, "h": 4 }
+}

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    :root { --row-h: 50px; --bar: linear-gradient(90deg, #c03ad8, #ff5fc8); }
+
+    .head-left { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+    #summary { font-size: 13px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .toggle { display: flex; background: var(--bg-raised); border-radius: 999px; padding: 3px; flex-shrink: 0; align-self: center; }
+    .toggle button {
+      background: none; border: none; border-radius: 999px; cursor: pointer;
+      font-family: var(--font); font-size: 13px; font-weight: bold; letter-spacing: 1px;
+      color: var(--text-dim); padding: 5px 14px;
+    }
+    .toggle button.on { background: var(--accent); color: #fff; }
+
+    #list {
+      flex: 1; min-height: 0; overflow: hidden;
+      display: grid; grid-auto-flow: column; gap: 6px 12px;
+      grid-auto-rows: var(--row-h);
+      align-content: start;
+    }
+
+    .row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 0 12px 0 8px; border-radius: 12px;
+      background: var(--bg-card); border: 1px solid var(--bg-raised);
+      cursor: pointer; min-width: 0;
+    }
+    .row:active { background: var(--bg-raised); }
+
+    .avatar {
+      width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 15px; font-weight: bold; color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
+
+    .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .name { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 15px; font-weight: bold; color: #fff; }
+    .name .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .name .x { font-size: 12px; font-weight: normal; color: var(--text-dim); flex-shrink: 0; }
+    .lock { width: 11px; height: 11px; flex-shrink: 0; fill: none; stroke: var(--text-dim); stroke-width: 2.2; align-self: center; }
+    .track { height: 4px; border-radius: 2px; background: var(--bg-raised); overflow: hidden; }
+    .fill { height: 100%; border-radius: 2px; background: var(--bar); transition: width .6s ease; }
+
+    .nums { text-align: right; flex-shrink: 0; line-height: 1.15; min-width: 68px; }
+    .nums .a { font-size: 15px; font-weight: bold; color: #fff; }
+    .nums .b { font-size: 12px; color: var(--text-dim); }
+
+    /* ── Detail overlay ── */
+    #detail {
+      position: fixed; inset: 0; background: var(--bg); padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #detail .widget-header { align-items: center; }
+    #d-title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    #d-name { font-size: 20px; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #d-sum { font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+    #d-close {
+      background: none; border: 1px solid var(--bg-raised); border-radius: 6px; cursor: pointer;
+      font-family: var(--font); font-size: 12px; letter-spacing: 1px; text-transform: uppercase;
+      color: var(--text-dim); padding: 6px 12px; flex-shrink: 0;
+    }
+    #d-list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; font-weight: normal; color: var(--text-muted); letter-spacing: 1px; font-size: 11px; padding: 0 8px 6px; position: sticky; top: 0; background: var(--bg); }
+    td { padding: 6px 8px; border-top: 1px solid var(--bg-raised); white-space: nowrap; }
+    td.num, th.num { text-align: right; }
+    td.cmd { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+    td.other { color: var(--text-muted); }
+
+    #empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--text-muted); letter-spacing: 2px; font-size: 13px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="widget-header">
+    <div class="head-left">
+      <span class="title">Processes</span>
+      <span id="summary"></span>
+    </div>
+    <div class="toggle">
+      <button data-sort="cpu">CPU</button>
+      <button data-sort="mem">RAM</button>
+    </div>
+  </header>
+  <div id="list"></div>
+  <div id="empty" hidden>no data</div>
+
+  <div id="detail" hidden>
+    <header class="widget-header">
+      <div id="d-title">
+        <div class="avatar" id="d-avatar"></div>
+        <span id="d-name"></span>
+        <span id="d-sum"></span>
+      </div>
+      <button id="d-close">close</button>
+    </header>
+    <div id="d-list">
+      <table>
+        <thead><tr><th class="num">PID</th><th>USER</th><th class="num">CPU</th><th class="num">RAM</th><th class="num">THR</th><th>COMMAND</th></tr></thead>
+        <tbody id="d-rows"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="/xeneon.js"></script>
+  <script>
+    const API = "/api/widgets/processes";
+    const $ = id => document.getElementById(id);
+    const LOCK = '<svg class="lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+
+    let sort = localStorage.getItem("processes.sort") || "cpu";
+    let data = null;
+    let totalCpu = null;
+    let open = null;   // name of the group shown in the detail view
+
+    function el(tag, cls, text) {
+      const e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+
+    function fmtMem(b) {
+      if (b >= 1024 ** 3) return `${(b / 1024 ** 3).toFixed(1)} GB`;
+      return `${Math.round(b / 1024 ** 2)} MB`;
+    }
+
+    // A steady colour per app, spread around the wheel.
+    function color(name) {
+      let h = 0;
+      for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+      return `hsl(${h % 360}, 70%, 52%)`;
+    }
+
+    function avatar(e, name) {
+      e.textContent = (name.match(/[a-z0-9]/i)?.[0] || "?").toUpperCase();
+      e.style.background = color(name);
+      return e;
+    }
+
+    function layout() {
+      const list = $("list");
+      const cols = Math.max(1, Math.min(3, Math.floor(list.clientWidth / 520)));
+      const rowH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--row-h"));
+      const rows = Math.max(1, Math.floor((list.clientHeight + 6) / (rowH + 6)));
+      list.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      list.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+      return cols * rows;
+    }
+
+    function render() {
+      document.querySelectorAll(".toggle button").forEach(b => b.classList.toggle("on", b.dataset.sort === sort));
+      if (!data) return;
+
+      const parts = [];
+      if (totalCpu != null) parts.push(`Total CPU ${Math.round(totalCpu)}%`);
+      parts.push(`${data.processes} processes`, `${data.groups.length} apps`);
+      $("summary").textContent = parts.join(" · ");
+
+      const other = sort === "cpu" ? "mem" : "cpu";
+      const groups = [...data.groups].sort((a, b) => b[sort] - a[sort] || b[other] - a[other]);
+      const shown = groups.slice(0, layout());
+      const max = Math.max(...shown.map(g => g[sort]), sort === "cpu" ? 0.1 : 1);
+
+      $("list").replaceChildren(...shown.map(g => {
+        const row = el("div", "row");
+        const mid = el("div", "mid");
+        const name = el("div", "name");
+        name.append(el("span", "n", g.name));
+        if (g.locked) name.insertAdjacentHTML("beforeend", LOCK);
+        if (g.count > 1) name.append(el("span", "x", `×${g.count}`));
+        const track = el("div", "track");
+        const fill = el("div", "fill");
+        fill.style.width = `${(g[sort] / max) * 100}%`;
+        track.append(fill);
+        mid.append(name, track);
+
+        const nums = el("div", "nums");
+        const cpu = `${g.cpu.toFixed(1)}%`, mem = fmtMem(g.mem);
+        nums.append(el("div", "a", sort === "cpu" ? cpu : mem), el("div", "b", sort === "cpu" ? mem : cpu));
+
+        row.append(avatar(el("div", "avatar"), g.name), mid, nums);
+        row.addEventListener("click", () => showDetail(g.name));
+        return row;
+      }));
+      $("empty").hidden = shown.length > 0;
+    }
+
+    async function refresh() {
+      try {
+        const res = await fetch(`${API}/list`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+        render();
+        if (open) refreshDetail();
+      } catch (e) {
+        console.error("processes refresh failed:", e);
+      }
+    }
+
+    // ── Detail ──
+    function showDetail(name) {
+      open = name;
+      $("d-name").textContent = name;
+      avatar($("d-avatar"), name);
+      $("d-rows").replaceChildren();
+      $("d-sum").textContent = "";
+      $("detail").hidden = false;
+      refreshDetail();
+    }
+
+    async function refreshDetail() {
+      const name = open;
+      try {
+        const res = await fetch(`${API}/group?name=${encodeURIComponent(name)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const d = await res.json();
+        if (open !== name) return;
+        const cpu = d.procs.reduce((s, p) => s + p.cpu, 0);
+        const mem = d.procs.reduce((s, p) => s + p.mem, 0);
+        $("d-sum").textContent = d.procs.length
+          ? `${d.procs.length} process${d.procs.length > 1 ? "es" : ""} · ${cpu.toFixed(1)}% CPU · ${fmtMem(mem)}`
+          : "no longer running";
+        $("d-rows").replaceChildren(...d.procs.map(p => {
+          const tr = el("tr");
+          const user = el("td", p.user === d.me ? "" : "other", p.user);
+          tr.append(
+            el("td", "num", p.pid), user,
+            el("td", "num", `${p.cpu.toFixed(1)}%`), el("td", "num", fmtMem(p.mem)),
+            el("td", "num", p.threads), el("td", "cmd", p.cmdline || `[${p.name}]`),
+          );
+          return tr;
+        }));
+      } catch (e) {
+        console.error("processes detail failed:", e);
+      }
+    }
+
+    $("d-close").addEventListener("click", () => { open = null; $("detail").hidden = true; });
+
+    document.querySelectorAll(".toggle button").forEach(b => b.addEventListener("click", () => {
+      sort = b.dataset.sort;
+      localStorage.setItem("processes.sort", sort);
+      render();
+    }));
+
+    xeneon.on("tick", ({ cpu }) => { totalCpu = cpu.percent; });
+    window.addEventListener("resize", render);
+    render();
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>
