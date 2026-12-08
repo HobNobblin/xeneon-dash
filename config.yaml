@@ -58,25 +58,16 @@ screens:
       y: 3
       w: 4
       h: 2
-  - id: launcher
+  - id: monitorinput
     position:
       x: 0
       y: 5
       w: 4
       h: 1
     config:
-      items:
-      - label: Config
-        icon: ⚙️
-        action: config
-      - label: Terminal
-        icon: 💻
-        action: app
-        command: gnome-terminal
-      - label: Firefox
-        icon: 🦊
-        action: app
-        command: firefox
+      label_usbc: Work
+      label_hdmi1: Mac Mini
+      label_hdmi2: Solo
 - name: Second
   widgets:
   - id: media
@@ -163,3 +154,9 @@ screens:
       y: 0
       w: 4
       h: 6
+  - id: settings
+    position:
+      x: 3
+      y: 5
+      w: 1
+      h: 1

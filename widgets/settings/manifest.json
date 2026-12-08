@@ -1,0 +1,6 @@
+{
+  "id": "settings",
+  "name": "Settings",
+  "description": "A button that opens the dashboard's configuration page",
+  "defaultSize": { "w": 1, "h": 1 }
+}

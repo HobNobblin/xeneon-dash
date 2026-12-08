@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    #inputs {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .input {
+      min-height: 44px;
+      background: var(--bg-card);
+      border: 1px solid var(--bg-raised);
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-family: var(--font);
+      font-size: 22px;
+      font-weight: bold;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 8px;
+    }
+    .input:active  { background: var(--bg-raised); }
+    .input.current { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .input.pending { border-color: var(--accent); color: var(--text); }
+
+    #error { font-size: var(--meta-size); color: var(--down); }
+    .offline .input { opacity: 0.3; pointer-events: none; }
+
+    @media (max-height: 130px) { .widget-header { display: none; } }
+    @media (max-width: 420px) {
+      #inputs { grid-template-columns: repeat(2, 1fr); }
+      .input { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-header">
+    <span class="title">Input</span>
+    <span id="error"></span>
+  </div>
+
+  <div id="inputs" class="offline"></div>
+
+  <script src="/xeneon.js"></script>
+  <script>
+    const API = "/api/widgets/monitorinput";
+    const POLL_TICKS = 5;      // DDC reads are slow, so check every few seconds
+    const SETTLE_MS  = 4000;   // the monitor reports the old input while it switches
+    const $ = id => document.getElementById(id);
+
+    let inputs  = [];
+    let current = null;
+    let pending = null;
+    let busy    = false;
+    let holdUntil = 0;
+    let ticks = 0;
+
+    const monitor = () => xeneon.config.monitor ?? "";
+
+    function render() {
+      const box = $("inputs");
+      if (box.children.length !== inputs.length) {
+        box.replaceChildren(...inputs.map(i => {
+          const b = document.createElement("button");
+          b.className = "input";
+          b.dataset.id = i.id;
+          b.textContent = b.title = xeneon.config[`label_${i.id}`]?.trim() || i.label;
+          b.addEventListener("click", () => select(i.id));
+          return b;
+        }));
+      }
+      for (const b of box.children) {
+        b.classList.toggle("current", b.dataset.id === (pending ?? current));
+        b.classList.toggle("pending", b.dataset.id === pending);
+      }
+    }
+
+    function showError(msg) {
+      $("error").textContent = msg ?? "";
+      $("error").title = msg ?? "";
+    }
+
+    async function refresh() {
+      if (busy || pending || Date.now() < holdUntil) return;
+      busy = true;
+      try {
+        const res = await fetch(`${API}/state?monitor=${encodeURIComponent(monitor())}`);
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.detail ?? `HTTP ${res.status}`);
+        if (!pending && Date.now() >= holdUntil) {
+          ({ inputs, current } = body);
+          $("inputs").classList.remove("offline");
+          showError();
+          render();
+        }
+      } catch (e) {
+        if (!inputs.length) $("inputs").classList.add("offline");
+        showError(e.message);
+        console.error("monitor input refresh failed:", e);
+      } finally {
+        busy = false;
+      }
+    }
+
+    async function select(id) {
+      if (pending || id === current) return;
+      pending = id;
+      render();
+      try {
+        const res = await fetch(`${API}/input`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ input: id, monitor: monitor() }),
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.detail ?? `HTTP ${res.status}`);
+        current = id;
+        holdUntil = Date.now() + SETTLE_MS;
+        showError();
+      } catch (e) {
+        showError(e.message);
+        console.error("monitor input switch failed:", e);
+      } finally {
+        pending = null;
+        render();
+      }
+    }
+
+    xeneon.on("ready", refresh);
+    xeneon.on("tick", () => { if (++ticks % POLL_TICKS === 0) refresh(); });
+  </script>
+</body>
+</html>

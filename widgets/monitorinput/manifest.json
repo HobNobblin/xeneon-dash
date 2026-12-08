@@ -1,0 +1,13 @@
+{
+  "id": "monitorinput",
+  "name": "Monitor Input",
+  "description": "Switches the Dell UltraSharp's input (and its built-in KVM) over DDC/CI",
+  "defaultSize": { "w": 4, "h": 1 },
+  "settings": [
+    { "key": "monitor", "label": "Monitor", "placeholder": "model to match, default: U34" },
+    { "key": "label_usbc", "label": "USB-C name", "placeholder": "e.g. Laptop (default: USB-C)" },
+    { "key": "label_dp", "label": "DP name", "placeholder": "e.g. Desktop (default: DP)" },
+    { "key": "label_hdmi1", "label": "HDMI 1 name", "placeholder": "e.g. Console (default: HDMI 1)" },
+    { "key": "label_hdmi2", "label": "HDMI 2 name", "placeholder": "e.g. Work (default: HDMI 2)" }
+  ]
+}
