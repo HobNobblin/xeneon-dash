@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="/theme.css">
+  <style>
+    .widget-header[hidden] { display: none; }
+
+    #frame-box {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      border-radius: 6px;
+      background: #fff;
+    }
+    /* Zoom: the frame is laid out larger or smaller, then scaled to fit the box */
+    #frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 0;
+      transform-origin: 0 0;
+    }
+
+    #message {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px;
+      text-align: center;
+      background: var(--bg-card);
+      color: var(--text-dim);
+      font-size: 15px;
+    }
+    #message[hidden] { display: none; }
+    #message small { font-size: 11px; color: var(--text-muted); word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="widget-header" hidden><span class="title" id="title"></span></div>
+
+  <div id="frame-box">
+    <iframe id="frame" sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
+    <div id="message"><span id="message-text">loading…</span><small id="message-detail"></small></div>
+  </div>
+
+  <script src="/xeneon.js"></script>
+  <script>
+    const API = "/api/widgets/webpage";
+    const $ = id => document.getElementById(id);
+    let url = "";
+
+    function showMessage(text, detail = "") {
+      $("message-text").textContent = text;
+      $("message-detail").textContent = detail;
+      $("message").hidden = false;
+    }
+
+    function setZoom(percent) {
+      const z = Math.max(25, Math.min(400, Number(percent) || 100)) / 100;
+      const frame = $("frame");
+      frame.style.width     = `${100 / z}%`;
+      frame.style.height    = `${100 / z}%`;
+      frame.style.transform = `scale(${z})`;
+    }
+
+    function load() {
+      $("frame").src = url;
+    }
+
+    xeneon.on("ready", async cfg => {
+      const title = (cfg.title ?? "").trim();
+      $("title").textContent = title;
+      document.querySelector(".widget-header").hidden = !title;
+      setZoom(cfg.zoom);
+
+      url = (cfg.url ?? "").trim();
+      if (!url) return showMessage("not set up", "add an address in the widget's settings");
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
+
+      // A site that refuses to be framed would just show up blank
+      try {
+        const res = await fetch(`${API}/check?url=${encodeURIComponent(url)}`);
+        const check = await res.json();
+        if (res.ok && check.embeddable === false)
+          return showMessage("this site doesn't allow being shown inside another page", check.reason ?? url);
+      } catch (e) {
+        console.error("embed check failed:", e);
+      }
+
+      $("frame").addEventListener("load", () => { $("message").hidden = true; });
+      load();
+
+      const minutes = Number(cfg.refresh);
+      if (minutes > 0) setInterval(load, minutes * 60_000);
+    });
+  </script>
+</body>
+</html>

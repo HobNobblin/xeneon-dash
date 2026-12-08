@@ -160,3 +160,5 @@ screens:
       y: 5
       w: 1
       h: 1
+- name: Screen 3
+  widgets: []

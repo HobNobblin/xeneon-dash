@@ -1,0 +1,13 @@
+{
+  "id": "webpage",
+  "name": "Web Page",
+  "description": "Shows a web page of your choice",
+  "defaultSize": { "w": 4, "h": 3 },
+  "multiple": true,
+  "settings": [
+    { "key": "url", "label": "Address", "placeholder": "e.g. https://example.com" },
+    { "key": "title", "label": "Title", "placeholder": "header text, blank for none" },
+    { "key": "zoom", "label": "Zoom %", "placeholder": "default: 100" },
+    { "key": "refresh", "label": "Reload every", "placeholder": "minutes, blank for never" }
+  ]
+}
